@@ -7,6 +7,7 @@ touches Art Store items or pictures added any other way (it only deletes ids it 
     .venv\\Scripts\\python framesync.py            # sync now
     .venv\\Scripts\\python framesync.py --dry-run  # show what would change, change nothing
     .venv\\Scripts\\python framesync.py --wait     # daily task: retry hourly if the TV is off
+    .venv\\Scripts\\python framesync.py --minutes 60  # slideshow interval (default 15)
 """
 from __future__ import annotations
 
@@ -22,7 +23,8 @@ from samsungtvws import SamsungTVWS
 
 TV_HOST = "192.168.86.5"          # Frame TV (Right), QE43LS03B (2022)
 FOLDER = Path(r"C:\FrameArt")
-SLIDESHOW_MINUTES = 15            # the TV only takes 3, 15, 60, 720 (12h), 1440 (1 day), 10080 (7 days)
+SLIDESHOW_MINUTES = 15            # default for --minutes
+ALLOWED_MINUTES = (3, 15, 60, 720, 1440, 10080)  # all the TV accepts (12h, 1 day, 7 days); else error -7
 SHUFFLE = True
 EXTS = {".jpg", ".jpeg", ".png"}  # what the Frame accepts
 TRIES, RETRY_WAIT_S = 3, 3600
@@ -62,21 +64,23 @@ def save(state: dict) -> None:
     STATE.write_text(json.dumps(state, indent=1), encoding="utf-8")
 
 
-def set_slideshow(art) -> None:
+def set_slideshow(art, minutes: int) -> None:
     # Only when it differs: setting it can switch the TV into Art Mode (seen on a 2022 Frame).
-    want = (str(SLIDESHOW_MINUTES), MY_PHOTOS, "shuffleslideshow" if SHUFFLE else "slideshow")
+    want = (str(minutes), MY_PHOTOS, "shuffleslideshow" if SHUFFLE else "slideshow")
     cur = art.get_slideshow_status()
     if (cur.get("value"), cur.get("category_id"), cur.get("type")) == want:
-        log.info("slideshow already set: My Photos, %s, every %d min", want[2], SLIDESHOW_MINUTES)
+        log.info("slideshow already set: My Photos, %s, every %d min", want[2], minutes)
         return
-    art.set_slideshow_status(duration=SLIDESHOW_MINUTES, type=SHUFFLE, category_id=MY_PHOTOS)  # error -7 = interval not allowed
-    log.info("slideshow set: My Photos, %s, every %d min", want[2], SLIDESHOW_MINUTES)
+    art.set_slideshow_status(duration=minutes, type=SHUFFLE, category_id=MY_PHOTOS)
+    log.info("slideshow set: My Photos, %s, every %d min", want[2], minutes)
 
 
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--dry-run", action="store_true", help="show what would change, change nothing")
     ap.add_argument("--wait", action="store_true", help="retry hourly if the TV is unreachable")
+    ap.add_argument("--minutes", type=int, default=SLIDESHOW_MINUTES, choices=ALLOWED_MINUTES,
+                    help="slideshow interval (default %(default)s)")
     args = ap.parse_args()
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s",
                         handlers=[logging.FileHandler(HERE / "framesync.log", encoding="utf-8")]
@@ -123,7 +127,7 @@ def main() -> int:
         log.info("uploaded %s -> %s", n, cid)
 
     if keep:
-        set_slideshow(art)
+        set_slideshow(art, args.minutes)
     return 1 if failed else 0
 
 

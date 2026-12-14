@@ -40,7 +40,6 @@ Open `framesync.py` and check the settings at the top:
 |---|---|---|
 | `TV_HOST` | `192.168.86.5` | The TV's IP address. On the TV: Settings → General → Network → Network Status → IP Settings. Give it a fixed address in your router so it doesn't change. |
 | `FOLDER` | `C:\FrameArt` | The folder you manage. Created on first run. |
-| `SLIDESHOW_MINUTES` | `15` | How long each picture stays up. The TV only accepts `3`, `15`, `60`, `720` (12 h), `1440` (1 day) or `10080` (7 days). |
 | `SHUFFLE` | `True` | `False` shows them in name order. |
 
 ## First run: pair with the TV
@@ -63,6 +62,16 @@ picks the changes up. To sync right now:
 ```powershell
 .venv\Scripts\python framesync.py
 ```
+
+**Slideshow speed:** 15 minutes per picture unless you pass `--minutes`. The TV only
+accepts `3`, `15`, `60`, `720` (12 h), `1440` (1 day) or `10080` (7 days):
+
+```powershell
+.venv\Scripts\python framesync.py --minutes 60
+```
+
+The daily task uses 15. To change it there, add `--minutes 60` after `--wait` in the
+task's argument below.
 
 **Picture tips:** `.jpg` or `.png` only (iPhone `.heic` is skipped, the log says so).
 3840×2160 (16:9) fills the screen; other shapes are uploaded as they are, with no mat,
@@ -102,7 +111,7 @@ Run it now with `Start-ScheduledTask FrameSync`, remove it with
 | `ms.channel.timeOut` | The TV showed an Allow prompt nobody accepted. Switch the TV out of Art Mode and run again. |
 | No Allow prompt at all | TV: Settings → General → External Device Manager → Device Connection Manager. Set Access Notification to *First Time Only*; check Device List in case FrameSync is set to Deny. |
 | `TV not reachable` / `timed out` | The TV is fully off or asleep, or its IP changed. Check `TV_HOST`. |
-| `set_slideshow_status request failed with error number -7` | `SLIDESHOW_MINUTES` isn't a value the TV allows. Use 3, 15, 60, 720, 1440 or 10080. |
+| `set_slideshow_status request failed with error number -7` | The TV refused the interval. `--minutes` only allows the values a 2022 Frame takes; other models may differ. |
 | A run never finishes | The TV ignored a request and the library waits forever. The daily task is stopped after 4 hours; run by hand, press Ctrl+C. Note what it was doing in the log and open an issue. |
 | A picture never shows up | Look in `framesync.log` for `upload failed` or `skipping`. |
 
