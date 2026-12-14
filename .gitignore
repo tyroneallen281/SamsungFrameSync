@@ -1,0 +1,6 @@
+.venv/
+__pycache__/
+# local to each machine and TV: pairing token, sync record, log
+tv-token.txt
+uploaded.json
+framesync.log

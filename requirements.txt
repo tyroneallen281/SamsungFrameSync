@@ -1,0 +1,2 @@
+# Pinned: Samsung's Art Mode API changes with firmware, so upgrade on purpose and re-test.
+samsungtvws==3.0.7
