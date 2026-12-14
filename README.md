@@ -7,7 +7,11 @@ Put pictures in a folder. Once a day (or whenever you run it) FrameSync:
 
 - uploads pictures that are new or changed,
 - removes from the TV the pictures you deleted from the folder,
-- sets the Art Mode slideshow to shuffle **My Photos** every 30 minutes.
+- sets the Art Mode slideshow to shuffle **My Photos** every 15 minutes (only if it isn't
+  already, because setting it can flip the TV into Art Mode).
+
+The slideshow covers everything in My Photos, including pictures you added earlier with
+SmartThings.
 
 It only ever deletes pictures it uploaded itself. Art Store pieces and anything you added
 with SmartThings are never touched.
@@ -36,7 +40,7 @@ Open `framesync.py` and check the settings at the top:
 |---|---|---|
 | `TV_HOST` | `192.168.86.5` | The TV's IP address. On the TV: Settings → General → Network → Network Status → IP Settings. Give it a fixed address in your router so it doesn't change. |
 | `FOLDER` | `C:\FrameArt` | The folder you manage. Created on first run. |
-| `SLIDESHOW_MINUTES` | `30` | How long each picture stays up. |
+| `SLIDESHOW_MINUTES` | `15` | How long each picture stays up. The TV only accepts `3`, `15`, `60`, `720` (12 h), `1440` (1 day) or `10080` (7 days). |
 | `SHUFFLE` | `True` | `False` shows them in name order. |
 
 ## First run: pair with the TV
@@ -74,10 +78,12 @@ Run once in PowerShell from the repo folder. It registers a task that runs at no
 $dir = (Get-Location).Path
 $act = New-ScheduledTaskAction -Execute "$dir\.venv\Scripts\pythonw.exe" -Argument "framesync.py --wait" -WorkingDirectory $dir
 $trg = New-ScheduledTaskTrigger -Daily -At 12:00
-Register-ScheduledTask -TaskName FrameSync -Action $act -Trigger $trg -Settings (New-ScheduledTaskSettingsSet -StartWhenAvailable)
+$set = New-ScheduledTaskSettingsSet -StartWhenAvailable -ExecutionTimeLimit (New-TimeSpan -Hours 4)
+Register-ScheduledTask -TaskName FrameSync -Action $act -Trigger $trg -Settings $set
 ```
 
-It runs while you're signed in to Windows; `-StartWhenAvailable` catches up a missed noon.
+It runs while you're signed in to Windows; `-StartWhenAvailable` catches up a missed noon,
+and the 4-hour limit stops a run that hangs.
 Run it now with `Start-ScheduledTask FrameSync`, remove it with
 `Unregister-ScheduledTask FrameSync`.
 
@@ -96,7 +102,8 @@ Run it now with `Start-ScheduledTask FrameSync`, remove it with
 | `ms.channel.timeOut` | The TV showed an Allow prompt nobody accepted. Switch the TV out of Art Mode and run again. |
 | No Allow prompt at all | TV: Settings → General → External Device Manager → Device Connection Manager. Set Access Notification to *First Time Only*; check Device List in case FrameSync is set to Deny. |
 | `TV not reachable` / `timed out` | The TV is fully off or asleep, or its IP changed. Check `TV_HOST`. |
-| `set_slideshow_status not accepted ... -7` | Normal on 2022 and older Frames. FrameSync falls back to the older auto-rotation request on its own. |
+| `set_slideshow_status request failed with error number -7` | `SLIDESHOW_MINUTES` isn't a value the TV allows. Use 3, 15, 60, 720, 1440 or 10080. |
+| A run never finishes | The TV ignored a request and the library waits forever. The daily task is stopped after 4 hours; run by hand, press Ctrl+C. Note what it was doing in the log and open an issue. |
 | A picture never shows up | Look in `framesync.log` for `upload failed` or `skipping`. |
 
 ## Limits

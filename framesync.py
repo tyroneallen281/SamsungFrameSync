@@ -22,7 +22,7 @@ from samsungtvws import SamsungTVWS
 
 TV_HOST = "192.168.86.5"          # Frame TV (Right), QE43LS03B (2022)
 FOLDER = Path(r"C:\FrameArt")
-SLIDESHOW_MINUTES = 30
+SLIDESHOW_MINUTES = 15            # the TV only takes 3, 15, 60, 720 (12h), 1440 (1 day), 10080 (7 days)
 SHUFFLE = True
 EXTS = {".jpg", ".jpeg", ".png"}  # what the Frame accepts
 TRIES, RETRY_WAIT_S = 3, 3600
@@ -63,16 +63,14 @@ def save(state: dict) -> None:
 
 
 def set_slideshow(art) -> None:
-    # 2023+ firmware takes "slideshow"; the 2022 Frame rejects it (error -7) and takes "auto rotation".
-    for fn in (art.set_slideshow_status, art.set_auto_rotation_status):
-        try:
-            fn(duration=SLIDESHOW_MINUTES, type=SHUFFLE, category_id=MY_PHOTOS)
-            log.info("slideshow (%s): My Photos, %s, every %d min", fn.__name__,
-                     "shuffle" if SHUFFLE else "in order", SLIDESHOW_MINUTES)
-            return
-        except Exception as e:
-            log.info("%s not accepted: %s", fn.__name__, e)
-    raise RuntimeError("the TV refused both slideshow requests")
+    # Only when it differs: setting it can switch the TV into Art Mode (seen on a 2022 Frame).
+    want = (str(SLIDESHOW_MINUTES), MY_PHOTOS, "shuffleslideshow" if SHUFFLE else "slideshow")
+    cur = art.get_slideshow_status()
+    if (cur.get("value"), cur.get("category_id"), cur.get("type")) == want:
+        log.info("slideshow already set: My Photos, %s, every %d min", want[2], SLIDESHOW_MINUTES)
+        return
+    art.set_slideshow_status(duration=SLIDESHOW_MINUTES, type=SHUFFLE, category_id=MY_PHOTOS)  # error -7 = interval not allowed
+    log.info("slideshow set: My Photos, %s, every %d min", want[2], SLIDESHOW_MINUTES)
 
 
 def main() -> int:
